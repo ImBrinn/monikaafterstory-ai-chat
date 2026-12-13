@@ -329,17 +329,63 @@ init 5 python in aichat:
         hair = store.monika_chr.hair
         return _sprite_name(store.mas_selspr.get_sel_hair(hair), hair)
 
-    def _read_accessories():
+    def _worn_acs():
         moni = store.monika_chr
-        names = []
+        worn = []
         for layer in sorted(moni.acs.keys()):
-            for acs in moni.acs[layer]:
-                # Accessories MAS never made selectable (blank ribbons, outfit parts, props) are technical.
-                selectable = store.mas_selspr.get_sel_acs(acs)
-                if selectable is None or selectable.remover or not selectable.display_name:
-                    continue
-                names.append(core.to_text(selectable.display_name))
+            worn.extend(moni.acs[layer])
+        return worn
+
+    def _read_accessories():
+        names = []
+        for acs in _worn_acs():
+            # Props and accessories with a written description are covered by the scene instead.
+            if acs.name in core.SCENE_PROP_NAMES or core.is_ahoge(acs.name):
+                continue
+            # Accessories MAS never made selectable (blank ribbons, outfit parts) are technical.
+            selectable = store.mas_selspr.get_sel_acs(acs)
+            if selectable is None or selectable.remover or not selectable.display_name:
+                continue
+            names.append(core.to_text(selectable.display_name))
         return names
+
+    def _read_props():
+        return [
+            core.to_text(acs.name) for acs in _worn_acs()
+            if acs.name in core.SCENE_PROP_NAMES or core.is_ahoge(acs.name)
+        ]
+
+    def _read_candy():
+        # Same count that picks the candy bucket art (zz_spriteobjects.rpy, mas_acs_desk_candy_jack).
+        return persistent._mas_o31_tt_count + store.mas_getGiftStatsForDate("mas_reaction_candy", date=store.mas_o31)
+
+    def _read_scene():
+        scene = {}
+        background = store.mas_current_background
+        if background is not None:
+            scene["room"] = core.to_text(background.background_id)
+        weather = store.mas_current_weather
+        if weather is not None:
+            scene["precip"] = core.to_text(weather.precip_type)
+            scene["weather"] = core.to_text(weather.weather_id)
+        readers = (
+            ("light", lambda: core.to_text(store.mas_sprites.get_filter())),
+            # The decoration art switches on mas_isNightNow, not on the room filter.
+            ("lit", lambda: bool(store.mas_isNightNow())),
+            ("decos", lambda: [tag for tag in core.SCENE_DECO_TAGS if renpy.showing(tag)]),
+            ("d25_gifts", lambda: len(persistent._mas_d25_gifts_given)),
+            ("cake_lit", lambda: bool(store.mas_bday_cake_lit)),
+            ("props", _read_props),
+        )
+        for field, reader in readers:
+            value = _context_read("scene." + field, reader)
+            if value is not None:
+                scene[field] = value
+        if "desk_candy_jack" in scene.get("props", ()):
+            candy = _context_read("scene.candy", _read_candy)
+            if candy is not None:
+                scene["candy"] = candy
+        return scene
 
     def _read_background():
         background = store.mas_current_background
@@ -429,6 +475,13 @@ init 5 python in aichat:
             return None
         return core.clean_mood_prompt(mood.prompt)
 
+    def _read_player_facts():
+        # Raw persistent values; core turns them into sentences and skips anything MAS never asked.
+        values = {}
+        for attr in core.PLAYER_FACT_ATTRS:
+            values[attr] = getattr(persistent, attr, None)
+        return values
+
     def gather_context():
         # Never raises: any field that fails is simply left out of the prompt.
         context = {}
@@ -461,6 +514,12 @@ init 5 python in aichat:
                 value = _context_read(field, reader)
                 if value:
                     context[field] = value
+            scene = _context_read("scene", _read_scene)
+            if scene:
+                context["scene"] = scene
+            facts = _context_read("player_facts", _read_player_facts)
+            if facts:
+                context["player_facts"] = facts
         except Exception as exc:
             _context_warn("gather_context", exc)
         return context

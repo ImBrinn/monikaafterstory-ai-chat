@@ -124,17 +124,22 @@ Offline, wrong key, rate limit? She says so in character instead of crashing.
 
 ### 👀 She notices the world around her
 
-Before every reply, Monika reads the game's live state, so she can bring it up naturally:
+Before every reply, Monika reads the game's live state, so she can bring it up naturally. Everything she sees was written from the game's own art, so colours and positions match your screen:
 
 | | What she knows |
 |---|---|
 | 🕰️ **Time** | The day, date, clock time and time of day |
 | 🎉 **Occasions** | The season, holidays, her birthday, your birthday and your anniversaries |
-| 👗 **Her look** | The outfit, hairstyle and accessories she's wearing right now |
-| 🏠 **The room** | Which room you're in, whether it's day or night, and the weather outside |
+| 👗 **Her look** | Her outfit, hairstyle, ribbons, hairclips, necklaces, the promise ring, even a stray tuft of bedhead |
+| 🏠 **The room** | The whole spaceroom as you see it: the desk, both windows and their curtains, the floor, walls and ceiling, and how the light changes from day to sunset to night |
+| 🌌 **Out the window** | Blue sky over the clouds, sunset, starry space, rain, overcast, snow or northern lights, and lightning in a storm |
+| 🎄 **Decorations** | Every holiday decoration that's up: the Christmas tree, wreath and stockings (with their colours), garlands, lights, mistletoe, the presents you gave her, Halloween pumpkins and bats, birthday balloons and cakes |
+| ☕ **Her desk** | Coffee or hot chocolate, roses, the quetzal plushie (and its Santa hat), cookies, the lantern, the candy bucket and how full it is |
 | 🎵 **Music** | The song that's playing, or that it's quiet |
 | 💞 **You two** | When you first met, how long you've been together, how long you were away and how long this visit has lasted |
-| 🙂 **You** | Your pronouns and birthday (once MAS knows them) and the last mood you told her about |
+| 🙂 **You** | Everything MAS has learned about you over the years: your answers to her questions, your pronouns, birthday and appearance, your chess, pong and card game records, the gifts you've given her and the last mood you told her about |
+
+She's told that anything not in that list isn't there, so she won't make things up about the room.
 
 ---
 
@@ -347,8 +352,8 @@ MAS 0.12.20 builds its talk menu inline, with no hook for extra buttons. The sub
 | File | Purpose |
 |---|---|
 | `aichat_header.rpy` | Submod registration and settings pane hook |
-| `aichat_core.rpy` | Pure-Python helpers: request building, parsing, escaping, line splitting, affection rules, key redaction |
-| `aichat_runtime.rpy` | MAS glue: key storage, threading, affection, memory, logging |
+| `aichat_core.rpy` | Pure-Python helpers: request building, parsing, escaping, line splitting, affection rules, key redaction, scene and player-fact descriptions |
+| `aichat_runtime.rpy` | MAS glue: key storage, threading, affection, memory, reading the live scene and saved facts, logging |
 | `aichat_labels.rpy` | Chat loop, first-run key prompt, wait screen |
 | `aichat_settings.rpy` | Settings pane |
 | `aichat_talkmenu.rpy` | Talk-menu override that adds the button |

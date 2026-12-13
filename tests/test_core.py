@@ -1530,3 +1530,237 @@ def test_clean_mood_prompt_and_sprite_name():
     eq(core.clean_mood_prompt(None), "")
     eq(core.clean_sprite_name("ribbon_blank"), "ribbon blank")
     eq(core.clean_sprite_name("marisa-witch__hat"), "marisa witch hat")
+
+
+# --------------------------------------------------------------------------
+# Scene awareness
+# --------------------------------------------------------------------------
+
+# Every decoration tag MAS 0.12.20 shows in the spaceroom (script-holidays.rpy).
+MAS_DECO_TAGS = {
+    "mas_d25_banners", "mas_d25_tree", "mas_d25_garlands", "mas_d25_lights", "mas_d25_gifts", "mas_mistletoe",
+    "mas_o31_wall_candle", "mas_o31_cat_frame", "mas_o31_wall_bats", "mas_o31_window_ghost", "mas_o31_cobwebs",
+    "mas_o31_candles", "mas_o31_jack_o_lantern", "mas_o31_garlands", "mas_o31_ceiling_lights",
+    "mas_o31_ceiling_deco", "mas_o31_vignette",
+    "mas_bday_banners", "mas_bday_balloons", "mas_bday_cake_monika", "mas_bday_cake_player",
+}
+# Accessory names defined in MAS 0.12.20 zz_spriteobjects.rpy.
+MAS_ACS_NAMES = {
+    "candycane", "christmas_cookies", "mug", "thermos_mug", "ear_rose", "hairties_bracelet_brown", "heartchoc",
+    "hotchoc_mug", "musicnote_necklace_gold", "diamond_necklace_pink", "marisa_strandbow", "marisa_witchhat",
+    "rin_bows_front", "rin_bows_back", "rin_ears", "grayhearts_hairclip", "pinkdiamonds_hairclip",
+    "holly_hairclip", "flower_crown", "promisering", "quetzalplushie", "quetzalplushie_antlers",
+    "quetzalplushie_mid", "quetzalplushie_santahat", "quetzalplushie_santahat_mid", "roses",
+    "desk_candy_jack", "desk_lantern", "earrings_diamond_pink", "water_drops", "ahoge_heart",
+}
+ALL_PRECIP = ("def", "rain", "overcast", "snow")
+ALL_LIGHT = ("day", "sunset", "night")
+
+
+def scene_lines(scene):
+    block = core.build_scene_block(scene, "Sam")
+    return block.split("\n") if block else []
+
+
+def test_scene_catalogue_matches_real_mas_names():
+    eq(set(core.SCENE_DECO_TAGS), MAS_DECO_TAGS)
+    eq(len(core.SCENE_DECO_TAGS), len(set(core.SCENE_DECO_TAGS)))
+    for name in core.SCENE_PROP_NAMES:
+        check(name in MAS_ACS_NAMES, name)
+    eq(len(core.SCENE_PROP_NAMES), len(set(core.SCENE_PROP_NAMES)))
+
+
+def test_scene_descriptions_are_full_sentences():
+    texts = list(core.SPACEROOM_LAYOUT) + list(core.SPACEROOM_LIGHT.values()) + list(core.CANDY_JACK_LINES)
+    texts += [core.THUNDER_LINE, core.AHOGE_LINE]
+    for _name, desc in tuple(core.DECO_DESCRIPTIONS) + tuple(core.PROP_DESCRIPTIONS):
+        texts += list(desc) if isinstance(desc, tuple) else [desc]
+    for text in texts:
+        check(text.endswith("."), text)
+        check(text[0].isupper() or text.startswith("{player}"), text)
+        not_contains(text, "  ")
+    for desc in core.WINDOW_VIEWS.values():
+        check(not desc.endswith("."), desc)
+
+
+def test_every_weather_and_light_has_a_room_light_and_window_view():
+    for precip in ALL_PRECIP:
+        for light in ALL_LIGHT:
+            check((precip, light) in core.SPACEROOM_LIGHT, (precip, light))
+            check((precip, light) in core.WINDOW_VIEWS, (precip, light))
+
+
+def test_spaceroom_layout_light_and_view():
+    lines = scene_lines({"room": "spaceroom", "light": "day", "precip": "def", "weather": "def", "lit": False})
+    eq(len(lines), len(core.SPACEROOM_LAYOUT) + 2)
+    contains(lines[0], "facing Sam")
+    contains("\n".join(lines), "On Sam's right is a second window")
+    contains(lines[-2], "Sunlight streams in")
+    eq(lines[-1], "- Through the windows you can see a bright blue sky above a sea of fluffy white clouds.")
+    for line in lines:
+        not_contains(line, "{player}")
+        check(line.startswith("- "), line)
+
+
+def test_scene_night_snow_and_thunder():
+    snow = "\n".join(scene_lines({"room": "spaceroom", "light": "night", "precip": "snow", "lit": True}))
+    contains(snow, "green northern lights")
+    contains(snow, "frosted")
+    storm = "\n".join(scene_lines({"room": "spaceroom", "light": "sunset", "precip": "rain", "weather": "thunder"}))
+    contains(storm, "heavy grey rain clouds")
+    contains(storm, core.THUNDER_LINE)
+    calm = "\n".join(scene_lines({"room": "spaceroom", "light": "day", "precip": "rain", "weather": "rain"}))
+    not_contains(calm, "lightning")
+
+
+def test_scene_other_backgrounds_skip_the_spaceroom_layout():
+    lines = scene_lines({"room": "submod_beach", "light": "day", "precip": "def", "props": ["mug"]})
+    eq(lines, ["- A plain white mug of black coffee sits on the desk on Sam's left."])
+    eq(scene_lines({"light": "day", "precip": "def"}), [])
+
+
+def test_unknown_weather_or_filter_drops_only_light_and_view():
+    lines = scene_lines({"room": "spaceroom", "light": "dawn", "precip": "acid_rain"})
+    eq(len(lines), len(core.SPACEROOM_LAYOUT))
+
+
+def test_christmas_decorations_day_and_night():
+    decos = ["mas_d25_lights", "mas_d25_tree", "mas_d25_banners", "mas_d25_garlands"]
+    day = "\n".join(scene_lines({"decos": decos, "lit": False}))
+    contains(day, "golden star")
+    contains(day, "its lights are off during the day")
+    contains(day, "a red one at the top, a dark green one below it and a smaller light green one at the bottom")
+    contains(day, "the bulbs are off during the day")
+    night = "\n".join(scene_lines({"decos": decos, "lit": True}))
+    contains(night, "its lights twinkle in many colours")
+    contains(night, "glowing red, green, blue and yellow")
+    contains(night, "tiny warm golden lights")
+    # Catalogue order, not input order: the tree comes first.
+    contains(scene_lines({"decos": decos})[0], "Christmas tree")
+
+
+def test_christmas_presents_follow_the_real_gift_count():
+    base = {"decos": ["mas_d25_tree", "mas_d25_gifts"]}
+    eq(len(scene_lines(dict(base, d25_gifts=0))), 1)
+    one = scene_lines(dict(base, d25_gifts=1))
+    eq(one[1], "- Under the tree is a pile of wrapped presents: the 1 gift Sam gave you this season, waiting to be opened on Christmas.")
+    contains(scene_lines(dict(base, d25_gifts=5))[1], "the 5 gifts Sam gave you")
+    # Presents are only mentioned when both the tree and the gift art are showing.
+    eq(scene_lines({"decos": ["mas_d25_gifts"], "d25_gifts": 3}), [])
+    eq(len(scene_lines({"decos": ["mas_d25_tree"], "d25_gifts": 3})), 1)
+    for bad in (None, "3", -2, True, float("nan")):
+        eq(len(scene_lines(dict(base, d25_gifts=bad))), 1, repr(bad))
+
+
+def test_birthday_cakes_use_their_own_lit_flag():
+    cakes = {"decos": ["mas_bday_cake_monika", "mas_bday_cake_player"], "lit": True, "cake_lit": False}
+    text = "\n".join(scene_lines(cakes))
+    contains(text, "two sparklers that are not lit")
+    contains(text, "three unlit striped candles")
+    contains(text, "Sam's birthday cake")
+    lit = "\n".join(scene_lines(dict(cakes, lit=False, cake_lit=True)))
+    contains(lit, "sparklers are fizzing")
+    contains(lit, "candles in pink, green and orange are lit")
+
+
+def test_halloween_decorations():
+    tags = [tag for tag in core.SCENE_DECO_TAGS if tag.startswith("mas_o31")]
+    lines = scene_lines({"decos": tags})
+    eq(len(lines), len(tags))
+    contains("\n".join(lines), "third eye")
+
+
+def test_desk_props_and_wearables():
+    text = "\n".join(scene_lines({"props": ["roses", "mug", "quetzalplushie", "quetzalplushie_santahat", "promisering"]}))
+    contains(text, "red roses in a clear glass vase")
+    contains(text, "black coffee")
+    contains(text, "tiny Santa hat")
+    contains(text, "promise ring Sam gave you")
+    lantern_day = scene_lines({"props": ["desk_lantern"], "lit": False})
+    contains(lantern_day[0], "it is not lit")
+    contains(scene_lines({"props": ["desk_lantern"], "lit": True})[0], "glowing warmly")
+    both_hats = scene_lines({"props": ["quetzalplushie_santahat", "quetzalplushie_santahat_mid"]})
+    eq(len(both_hats), 1)
+
+
+def test_candy_bucket_matches_mas_thresholds():
+    for candy, word in ((0, "An empty"), (1, "half full"), (2, "half full"), (3, "overflowing"), (None, "An empty")):
+        contains(scene_lines({"props": ["desk_candy_jack"], "candy": candy})[0], word)
+
+
+def test_ahoge_lines():
+    eq(scene_lines({"props": ["ahoge_swoop"]}), ["- " + core.AHOGE_LINE])
+    eq(len(scene_lines({"props": ["ahoge_heart"]})), 1)
+    contains(scene_lines({"props": ["ahoge_heart"]})[0], "heart shape")
+    check(core.is_ahoge("ahoge_curl"))
+    check(not core.is_ahoge("ribbon_def"))
+
+
+def test_unknown_props_and_decos_are_ignored():
+    eq(scene_lines({"props": ["spritepack_mystery_box", "ribbon_def"], "decos": ["monika", "spaceroom"]}), [])
+
+
+def test_scene_never_raises_on_garbage():
+    class Weird(object):
+        def __str__(self):
+            raise ValueError("no")
+    for bad in (None, [], "spaceroom", 7, Weird(), {"room": Weird()}, {"decos": "mas_d25_tree"},
+                {"props": [None, 1, ["mug"], {"a": 1}]}, {"decos": {"mas_d25_tree": 1}},
+                {"room": "spaceroom", "light": ["day"], "precip": {"def": 1}},
+                {"decos": ["mas_d25_tree", "mas_d25_gifts"], "d25_gifts": 10 ** 30}):
+        out = core.build_scene_block(bad, "Sam")
+        check(isinstance(out, type("")), repr(bad))
+
+
+def test_scene_accepts_bytes_and_revertable_subclasses():
+    class RevDict(dict):
+        pass
+
+    class RevList(list):
+        pass
+    scene = RevDict(room=b"spaceroom", light=b"day", precip=b"def", props=RevList([b"mug"]))
+    lines = scene_lines(scene)
+    eq(len(lines), len(core.SPACEROOM_LAYOUT) + 3)
+
+
+def test_system_instruction_scene_section():
+    base = core.build_system_instruction("Sam", "Monika", 4)
+    not_contains(base, "What you can see right now")
+    eq(core.build_system_instruction("Sam", "Monika", 4, context={"scene": {}}), base)
+    eq(core.build_system_instruction("Sam", "Monika", 4, context={"scene": {"props": ["unknown"]}}), base)
+    text = core.build_system_instruction("Sam", "Monika", 4, context={
+        "weekday": "Monday", "scene": {"room": "spaceroom", "light": "day", "precip": "def", "decos": ["mas_d25_tree"]},
+    })
+    heading = core.SCENE_HEADING.replace("{player}", "Sam")
+    contains(text, heading)
+    contains(text, "you face Sam, so your own left is their right")
+    contains(text, "golden star")
+    not_contains(text, "{player}")
+    check(text.index(core.CONTEXT_HEADING) < text.index(heading) < text.index("Current affection level"))
+
+
+def test_scene_player_name_is_inserted_literally():
+    text = core.build_scene_block({"props": ["roses"]}, "{0} Al")
+    contains(text, "on {0} Al's left")
+
+
+def test_system_instruction_player_facts_section():
+    base = core.build_system_instruction("Sam", "Monika", 4)
+    not_contains(base, "What you have learned about")
+    # A player MAS never asked anything (MAS defaults) gets no section at all.
+    never_asked = {"gender": "M", "_mas_pm_is_trans": False, "_mas_player_nicknames": [],
+                   "_mas_monika_nickname": "Monika", "_mas_pong_difficulty": 10,
+                   "_mas_game_nou_wins": {"Monika": 0, "Player": 0}, "_mas_filereacts_historic": {}}
+    eq(core.build_system_instruction("Sam", "Monika", 4, context={"player_facts": never_asked}), base)
+    eq(core.build_system_instruction("Sam", "Monika", 4, context={"player_facts": ["bad"]}), base)
+    text = core.build_system_instruction("Sam", "Monika", 4, context={
+        "weekday": "Monday",
+        "scene": {"props": ["roses"]},
+        "player_facts": {"_mas_pm_likes_rain": True, "_mas_pm_has_code_experience": False},
+    })
+    heading = core.FACTS_HEADING.replace("{player}", "Sam")
+    contains(text, heading)
+    contains(text, "- Sam likes the rain.")
+    contains(text, "- Sam does not have coding experience.")
+    scene_at = text.index("What you can see right now")
+    check(text.index(core.CONTEXT_HEADING) < scene_at < text.index(heading) < text.index("Current affection level"))
