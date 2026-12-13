@@ -1,0 +1,53 @@
+Monika AI Chat
+Copyright (c) 2026 Brinn (https://github.com/ImBrinn). All rights reserved.
+
+This is NOT an open-source license. Everything in this repository that was
+written for Monika AI Chat is the property of the copyright holder, except the
+third-party material listed in section 3.
+
+1. What you may do
+
+   You may download this mod, install it into your own legally obtained copy of
+   Monika After Story, and use it for personal, non-commercial purposes. You may
+   change your own installed copy for your own use, but you may not share the
+   changed version.
+
+2. What you may NOT do without written permission from the copyright holder
+
+   - Redistribute, re-upload, mirror or repackage this mod or any part of it,
+     changed or not (including on mod sites, Discord servers, file hosts or
+     other repositories).
+   - Copy any part of its source code into another project.
+   - Claim this work, or any part of it, as your own, or remove this notice.
+   - Sell it, bundle it with anything paid, or use it commercially in any way.
+
+   Linking to the official repository is always allowed:
+   https://github.com/ImBrinn/monikaafterstory-ai-chat
+
+3. Third-party material (not covered by this license)
+
+   - game/Submods/Monika AI Chat/aichat_talkmenu.rpy contains the `prompt_menu`
+     label copied from Monika After Story 0.12.20 (MonikaModDev). That code
+     belongs to the Monika After Story team and is used under their terms.
+   - Doki Doki Literature Club, Monika and all related characters and
+     trademarks are the property of Team Salvato. This is a free fan work made
+     in accordance with Team Salvato's IP Guidelines
+     (https://teamsalvato.com/ip-guidelines/).
+   - Google and Gemini are trademarks of Google LLC.
+
+   This project is not affiliated with Team Salvato, the Monika After Story
+   team, or Google.
+
+4. GitHub
+
+   Because this repository is public on GitHub, GitHub's Terms of Service allow
+   other GitHub users to view and fork it on GitHub. That does not grant any of
+   the rights withheld in section 2.
+
+5. No warranty
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM,
+   DAMAGES OR OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE. You are
+   responsible for your own API key and for any usage or charges on your
+   Google account.

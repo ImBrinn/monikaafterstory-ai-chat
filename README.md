@@ -380,6 +380,12 @@ If something goes wrong, check `traceback.txt` and `errors.txt` in the DDLC fold
 
 ---
 
+## 📜 License
+
+**All rights reserved.** You can download and use this mod for yourself, but you may not re-upload it, redistribute it, copy its code into other projects, sell it, or claim it as your own without permission. See [LICENSE](LICENSE) for the full terms, including the parts that belong to the MAS team, Team Salvato and Google.
+
+---
+
 <div align="center">
 
 <sub>Fan-made. Not affiliated with Team Salvato, the Monika After Story team, or Google.<br>
