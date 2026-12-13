@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.pyo
+*.rpyc
+*.rpymc
+cache/
+log.txt
+traceback.txt
+errors.txt
+.env
