@@ -1305,3 +1305,228 @@ def test_to_text_handles_undecodable_exception_messages():
 def test_default_session_cap_is_15():
     eq(core.SESSION_GAIN_CAP, 15.0)
     eq(core.AffectionTracker().session_cap, 15.0)
+
+
+# --------------------------------------------------------------------------
+# Context awareness
+# --------------------------------------------------------------------------
+
+FULL_CONTEXT = {
+    "weekday": "Saturday",
+    "date": "December 13, 2026",
+    "time": "3:42 PM",
+    "time_of_day": "afternoon",
+    "season": "winter",
+    "special_days": ["Christmas Eve", "the Christmas season"],
+    "clothes": "School Uniform",
+    "hair": "Ponytail",
+    "accessories": ["Ribbon (White)", "Rose"],
+    "background": "Spaceroom",
+    "room_light": "daytime",
+    "weather": "Snow",
+    "music": "Just Monika",
+    "first_session": "March 3, 2025",
+    "days_together": "285 days",
+    "away": "2 days",
+    "session_length": "12 minutes",
+    "gender": "female",
+    "pronouns": "she/her/her",
+    "birthday": "June 5",
+    "mood": "hungry",
+}
+
+
+def context_system(context, **kwargs):
+    return core.build_system_instruction("Sam", "Monika", 4, context=context, **kwargs)
+
+
+def test_context_block_contains_every_field_in_order():
+    block = core.build_context_block(FULL_CONTEXT)
+    lines = block.split("\n")
+    eq(len(lines), len(core.CONTEXT_FIELDS))
+    contains(lines[0], "Saturday")
+    contains(block, "- You are wearing: School Uniform")
+    contains(block, "- Your accessories: Ribbon (White), Rose")
+    contains(block, "- Special today: Christmas Eve, the Christmas season")
+    contains(block, "- Music: Just Monika")
+    contains(lines[-1], "hungry")
+    for line in lines:
+        check(line.startswith("- "), line)
+
+
+def test_context_block_omits_missing_and_empty_values():
+    block = core.build_context_block({
+        "weekday": "Monday", "date": "", "time": None, "season": "   ",
+        "special_days": [], "accessories": [None, "", "  "], "music": False,
+    })
+    eq(block, "- Day of the week: Monday")
+    eq(core.build_context_block({}), "")
+    eq(core.build_context_block(None), "")
+
+
+def test_context_block_ignores_unknown_keys_and_non_dicts():
+    eq(core.build_context_block({"api_key": API_KEY, "bogus": "x"}), "")
+    for bad in ("text", 5, ["weekday"], object(), True):
+        eq(core.build_context_block(bad), "")
+
+
+def test_context_block_accepts_revertable_dict_and_list_subclasses():
+    class RevDict(dict):
+        pass
+
+    class RevList(list):
+        pass
+
+    block = core.build_context_block(RevDict(weekday="Friday", accessories=RevList(["Rose"])))
+    contains(block, "Friday")
+    contains(block, "Rose")
+
+
+def test_context_values_are_sanitized_and_capped():
+    nasty = "Line1\nLine2\r\n\x00\x07\x1b[31mred\x7f\u2028tab\there"
+    block = core.build_context_block({"clothes": nasty})
+    eq(len(block.split("\n")), 1)
+    for ch in "\n\r\x00\x07\x1b\x7f\u2028\t":
+        not_contains(block, ch)
+    contains(block, "Line1 Line2 [31mred tab here")
+    long_block = core.build_context_block({"clothes": "x" * 500})
+    value = long_block.split(": ", 1)[1]
+    eq(len(value), core.CONTEXT_VALUE_MAX)
+    eq(core.clean_context_value("  a   b  "), "a b")
+    eq(core.clean_context_value("a" * 10, 4), "aaaa")
+
+
+def test_context_cap_never_splits_a_surrogate_pair_or_leaves_trailing_space():
+    text = "a" * (core.CONTEXT_VALUE_MAX - 1) + ASTRAL
+    out = core.clean_context_value(text)
+    check(len(out) <= core.CONTEXT_VALUE_MAX)
+    check(not any("\ud800" <= ch <= "\udfff" for ch in out) or out.endswith(ASTRAL), repr(out))
+    spaced = "a" * (core.CONTEXT_VALUE_MAX - 1) + " b"
+    eq(core.clean_context_value(spaced), "a" * (core.CONTEXT_VALUE_MAX - 1))
+
+
+def test_context_list_is_capped_deduped_and_scalar_only():
+    items = ["item{0}".format(i) for i in range(50)]
+    block = core.build_context_block({"accessories": items})
+    value = block.split(": ", 1)[1]
+    eq(value.split(", "), items[:core.CONTEXT_LIST_MAX])
+    dup = core.build_context_block({"accessories": ["Rose", "Rose", "Ribbon"]})
+    contains(dup, ": Rose, Ribbon")
+    mixed = core.build_context_block({"accessories": ["Rose", ["nested"], {"a": 1}, None, True, 7]})
+    contains(mixed, ": Rose, 7")
+    not_contains(mixed, "nested")
+    contains(core.build_context_block({"accessories": ("a", "b")}), ": a, b")
+
+
+def test_context_numbers_bytes_and_unicode_are_handled():
+    block = core.build_context_block({
+        "days_together": 12, "away": 1.5, "clothes": b"Dress", "hair": "Caf\u00e9 \u2764\ufe0f " + ASTRAL,
+        "music": True,
+    })
+    contains(block, "Time together: 12")
+    contains(block, "Time since the previous visit: 1.5")
+    contains(block, "You are wearing: Dress")
+    contains(block, "Caf\u00e9 \u2764\ufe0f " + ASTRAL)
+    not_contains(block, "Music")
+    check(isinstance(block, core.text_type))
+
+
+def test_context_block_does_not_choke_on_foreign_objects():
+    class Weird(object):
+        def __str__(self):
+            raise ValueError("boom")
+
+    eq(core.build_context_block({"clothes": Weird(), "weekday": Weird, "hair": lambda: 1}), "")
+
+
+def test_system_instruction_has_context_only_when_given():
+    base = core.build_system_instruction("Sam", "Monika", 4)
+    eq(core.build_system_instruction("Sam", "Monika", 4, context=None), base)
+    eq(core.build_system_instruction("Sam", "Monika", 4, context={}), base)
+    eq(core.build_system_instruction("Sam", "Monika", 4, context={"bogus": "x"}), base)
+    not_contains(base, core.CONTEXT_HEADING)
+    text = context_system(FULL_CONTEXT)
+    contains(text, core.CONTEXT_HEADING)
+    contains(text, "never recite it as a list")
+    contains(text, "- You are wearing: School Uniform")
+
+
+def test_system_instruction_context_sits_between_memory_and_affection():
+    text = context_system({"weekday": "Monday"}, memory="Sam likes tea.")
+    memory_at = text.index("Sam likes tea.")
+    heading_at = text.index(core.CONTEXT_HEADING)
+    affection_at = text.index("Current affection level")
+    check(memory_at < heading_at < affection_at)
+    no_memory = context_system({"weekday": "Monday"})
+    check(no_memory.index(core.CONTEXT_HEADING) < no_memory.index("Current affection level"))
+
+
+def test_context_does_not_alter_the_rest_of_the_prompt():
+    base = core.build_system_instruction("Sam", "Monika", 4, memory="Notes.")
+    with_context = context_system({"weekday": "Monday"}, memory="Notes.")
+    block = core.CONTEXT_HEADING + "\n- Day of the week: Monday\n\n"
+    eq(with_context.replace(block, "", 1).split("\n\n"), base.split("\n\n"))
+
+
+def test_build_request_body_passes_context_through():
+    plain = core.build_request_body("Hi", [], "Sam", "Monika", 4, DEFAULT_MODEL)
+    same = core.build_request_body("Hi", [], "Sam", "Monika", 4, DEFAULT_MODEL, "", None)
+    eq(plain, same)
+    not_contains(system_text(plain), core.CONTEXT_HEADING)
+    body = core.build_request_body("Hi", [], "Sam", "Monika", 4, DEFAULT_MODEL, context=FULL_CONTEXT)
+    contains(system_text(body), "- Time of day: afternoon")
+    eq(body["contents"], plain["contents"])
+    eq(body["generationConfig"], plain["generationConfig"])
+    json.dumps(body)
+
+
+def test_summary_body_never_gets_context():
+    body = core.build_summary_body("", make_history(2), "Sam", "Monika", DEFAULT_MODEL)
+    not_contains(json.dumps(body), core.CONTEXT_HEADING)
+
+
+def test_time_of_day_matches_mas_ranges():
+    expected = {3: "night", 4: "morning", 11: "morning", 12: "afternoon", 16: "afternoon",
+                17: "evening", 20: "evening", 21: "night", 0: "night", 23: "night"}
+    for hour, name in expected.items():
+        eq(core.time_of_day(hour), name, str(hour))
+    for bad in (-1, 24, None, "5", 5.0, True):
+        eq(core.time_of_day(bad), "", repr(bad))
+
+
+def test_format_clock_and_dates():
+    eq(core.format_clock(0, 5), "12:05 AM")
+    eq(core.format_clock(12, 0), "12:00 PM")
+    eq(core.format_clock(15, 42), "3:42 PM")
+    eq(core.format_clock(23, 59), "11:59 PM")
+    eq(core.format_clock(24, 0), "")
+    eq(core.format_clock(None, 1), "")
+    eq(core.format_date(2026, 12, 13), "December 13, 2026")
+    eq(core.format_month_day(9, 22), "September 22")
+    eq(core.format_month_day(13, 1), "")
+    eq(core.format_date(None, 1, 1), "")
+    eq(len(core.WEEKDAYS), 7)
+    eq(len(core.MONTHS), 12)
+    eq(core.WEEKDAYS[0], "Monday")
+
+
+def test_format_duration():
+    eq(core.format_duration(0), "less than a minute")
+    eq(core.format_duration(59.9), "less than a minute")
+    eq(core.format_duration(60), "1 minute")
+    eq(core.format_duration(20 * 60), "20 minutes")
+    eq(core.format_duration(3600), "1 hour")
+    eq(core.format_duration(5 * 3600 + 20 * 60), "5 hours 20 minutes")
+    eq(core.format_duration(86400), "1 day")
+    eq(core.format_duration(3 * 86400 + 7200), "3 days")
+    for bad in (-1, None, "5", float("nan"), float("inf"), True):
+        eq(core.format_duration(bad), "", repr(bad))
+
+
+def test_clean_mood_prompt_and_sprite_name():
+    eq(core.clean_mood_prompt("...hungry."), "hungry")
+    eq(core.clean_mood_prompt("...like crying."), "like crying")
+    eq(core.clean_mood_prompt("\u2026sad."), "sad")
+    eq(core.clean_mood_prompt(None), "")
+    eq(core.clean_sprite_name("ribbon_blank"), "ribbon blank")
+    eq(core.clean_sprite_name("marisa-witch__hat"), "marisa witch hat")

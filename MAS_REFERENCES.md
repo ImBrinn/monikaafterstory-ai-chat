@@ -12,8 +12,8 @@ Paths: MAS entries are relative to the MAS `game/` folder, Ren'Py entries are re
 | `label prompt_menu_end` | `event-handler.rpy:3372` | `aichat_talkmenu.rpy:56`, `aichat_talkmenu.rpy:162` (copied label) |
 | `screen talk_choice` | `screens.rpy:678` | `aichat_talkmenu.rpy:122` (copied label, `renpy.display_menu(..., screen="talk_choice")`) |
 | `mas_submod_utils.Submod` class | `zz_submods.rpy:50` | `aichat_header.rpy:2` |
-| `submod_log` | `zz_submods.rpy:30` (inside `init -991 python in mas_submod_utils`) | `aichat_runtime.rpy:18` |
-| `functionplugin` | `zz_submods.rpy:359` | `aichat_runtime.rpy:391` (`functionplugin("ch30_loop", priority=100)`) |
+| `submod_log` | `zz_submods.rpy:30` (inside `init -991 python in mas_submod_utils`) | `aichat_runtime.rpy:19` |
+| `functionplugin` | `zz_submods.rpy:359` | `aichat_runtime.rpy:619` (`functionplugin("ch30_loop", priority=100)`) |
 | `label_callback` (function) | `zz_submods.rpy:632` | — |
 | `config.label_callback = label_callback` | `zz_submods.rpy:648` | — |
 | `__getOverrideLabel` | `zz_submods.rpy:608` (called at 460) | — |
@@ -23,23 +23,23 @@ Paths: MAS entries are relative to the MAS `game/` folder, Ren'Py entries are re
 | `use_screen(submod.settings_pane, ...)` | `screens.rpy:3170` | `aichat_header.rpy:7` (`settings_pane="aichat_settings_pane"`; screen defined at `aichat_settings.rpy:3`) |
 | `screen mas_apikeys` | `screens.rpy:3178` | — (`aichat_settings.rpy:1` comment only; pane mirrors it) |
 | `screen confirm` | `screens.rpy:2257` | `aichat_settings.rpy:133` |
-| `screen dialog` | `screens.rpy:2200` | `aichat_runtime.rpy:120-121` (`renpy.show_screen("dialog", ...)`) |
-| `screen input` | `screens.rpy:573` | — (direct); reached through `mas_input`, `aichat_runtime.rpy:99`, `196` |
-| `label ch30_loop` | `script-ch30.rpy:2069` | `aichat_runtime.rpy:391` (name string passed to `functionplugin`) |
+| `screen dialog` | `screens.rpy:2200` | `aichat_runtime.rpy:122-123` (`renpy.show_screen("dialog", ...)`) |
+| `screen input` | `screens.rpy:573` | — (direct); reached through `mas_input`, `aichat_runtime.rpy:101`, `198` |
+| `label ch30_loop` | `script-ch30.rpy:2069` | `aichat_runtime.rpy:619` (name string passed to `functionplugin`) |
 | `jump ch30_loop` (loop re-entry) | `script-ch30.rpy:2237` (inside `label post_pick_random_topic`, 2233) | — |
 | `label ch30_visual_skip` | `script-ch30.rpy:2098` | — |
-| `MASAsyncWrapper` class | `zz_threading.rpy:6` | `aichat_runtime.rpy:16` (import), `258`, `365` |
-| `MASAsyncWrapper._th_start` | `zz_threading.rpy:149` | — (`aichat_core.rpy:570` comment only) |
-| `mas_can_import` store | `0imports.rpy:3` | `aichat_runtime.rpy:215`, `236` |
-| `MASImport_ssl` class | `0imports.rpy:224` | — (reached via `mas_can_import.ssl()`, `aichat_runtime.rpy:236`) |
-| `MASImport_certifi` class | `0imports.rpy:25` | `aichat_runtime.rpy:215` (via `mas_can_import.certifi`) |
-| `cert_available` property | `0imports.rpy:61` | `aichat_runtime.rpy:216` |
+| `MASAsyncWrapper` class | `zz_threading.rpy:6` | `aichat_runtime.rpy:17` (import), `486`, `593` |
+| `MASAsyncWrapper._th_start` | `zz_threading.rpy:149` | — (`aichat_core.rpy:725` comment only) |
+| `mas_can_import` store | `0imports.rpy:3` | `aichat_runtime.rpy:217`, `238` |
+| `MASImport_ssl` class | `0imports.rpy:224` | — (reached via `mas_can_import.ssl()`, `aichat_runtime.rpy:238`) |
+| `MASImport_certifi` class | `0imports.rpy:25` | `aichat_runtime.rpy:217` (via `mas_can_import.certifi`) |
+| `cert_available` property | `0imports.rpy:61` | `aichat_runtime.rpy:218` |
 | `mas_utils.can_use_https` | `0utils.rpy:13` | — |
 | `certifi.where` | `python-packages/certifi/core.py:29` (installed game only; not in MAS source tree) | `aichat_runtime.rpy:218` |
-| `mas_gainAffection` | `script-affection.rpy:2433` | `aichat_runtime.rpy:319` |
-| `_mas_getAffection` | `script-affection.rpy:2019` | `aichat_runtime.rpy:318`, `320`; `aichat_talkmenu.rpy:112` |
-| `mas_curr_affection` | `script-affection.rpy:49` (init); reassigned at `script-affection.rpy:2397` in `mas_updateAffectionExp` (def at 2360) | `aichat_runtime.rpy:168` (`getattr`); `aichat_talkmenu.rpy:65`, `91` |
-| Affection level constants `BROKEN`..`LOVE` | `script-affection.rpy:72-79` (inside `init -900 python in mas_affection`) | — (`aichat_core.rpy:74` comment only) |
+| `mas_gainAffection` | `script-affection.rpy:2433` | `aichat_runtime.rpy:547` |
+| `_mas_getAffection` | `script-affection.rpy:2019` | `aichat_runtime.rpy:546`, `548`; `aichat_talkmenu.rpy:112` |
+| `mas_curr_affection` | `script-affection.rpy:49` (init); reassigned at `script-affection.rpy:2397` in `mas_updateAffectionExp` (def at 2360) | `aichat_runtime.rpy:170` (`getattr`); `aichat_talkmenu.rpy:65`, `91` |
+| Affection level constants `BROKEN`..`LOVE` | `script-affection.rpy:72-79` (inside `init -900 python in mas_affection`) | — (`aichat_core.rpy:81` comment only) |
 | `_grant_aff` | `script-affection.rpy:571` | — |
 | non-bypass daily cap `9.0 - data[2]` | `script-affection.rpy:634` | — |
 | freeze check `frozen = data[2] >= data[6]` | `script-affection.rpy:603` | — |
@@ -48,12 +48,12 @@ Paths: MAS entries are relative to the MAS `game/` folder, Ren'Py entries are re
 | `audit` function | `script-affection.rpy:1096` | — |
 | `mas_isMoniBroken` | `script-affection.rpy:2108` | — |
 | `mas_isMoniLove` | `script-affection.rpy:2269` | — |
-| `mas_input` | `definitions.rpy:6764` | `aichat_runtime.rpy:99`, `196` |
-| `mas_sprite_decoder.isValidSpritecode` | `sprite-decoder.rpy:295` | `aichat_runtime.rpy:29` |
+| `mas_input` | `definitions.rpy:6764` | `aichat_runtime.rpy:101`, `198` |
+| `mas_sprite_decoder.isValidSpritecode` | `sprite-decoder.rpy:295` | `aichat_runtime.rpy:30` |
 | `store.mas_sprites.generate_images(name[1])` (lazy sprite generation) | `definitions.rpy:272` | — |
 | `define m = DynamicCharacter(...)` | `sprite-chart.rpy:134` | `aichat_labels.rpy:14`, `27`, `37` (`renpy.say(m, ...)`) |
-| `default player` | `definitions.rpy:8028` | `aichat_runtime.rpy:250`, `358` (`store.player`) |
-| `default m_name` | `definitions.rpy:8059` | `aichat_runtime.rpy:251`, `359` (`store.m_name`) |
+| `default player` | `definitions.rpy:8028` | `aichat_runtime.rpy:477`, `586` (`store.player`) |
+| `default m_name` | `definitions.rpy:8059` | `aichat_runtime.rpy:478`, `587` (`store.m_name`) |
 | `MAS_MONIKA_Z` | `definitions.rpy:17` | `aichat_talkmenu.rpy:50` |
 | `mas_RaiseShield_dlg` | `zz_shields.rpy:79` | `aichat_talkmenu.rpy:14` |
 | `mas_DropShield_dlg` | `zz_shields.rpy:47` | — (`aichat_talkmenu.rpy:53` is a commented `mas_DropShield_idle` call) |
@@ -69,7 +69,7 @@ Paths: MAS entries are relative to the MAS `game/` folder, Ren'Py entries are re
 | `save_keys` | `zz_apikeys.rpy:563` (early return guard `if len(api_keys) < 1:` at 567) | — |
 | `features_for_display` | `zz_apikeys.rpy:367` (truncation at 380-381) | — |
 | `MAX_KEY_SIZE_DISP` | `zz_apikeys.rpy:332` | — |
-| `pygame.scrap.get` (in `screen_paste`) | `zz_apikeys.rpy:492` | `aichat_runtime.rpy:81-82` (submod's own clipboard read) |
+| `pygame.scrap.get` (in `screen_paste`) | `zz_apikeys.rpy:492` | `aichat_runtime.rpy:84` (submod's own clipboard read) |
 | "we do not store keys in persistent" file-top comment | `zz_apikeys.rpy:1-3` | — (submod does store the key, see note below) |
 
 ## MAS symbols inside the copied prompt_menu label
@@ -107,21 +107,68 @@ The copied label is `aichat_talkmenu.rpy:12-162`. Excluded: Ren'Py built-ins (`r
 | label `mas_farewell_start` | `script-farewells.rpy:171` | `aichat_talkmenu.rpy:148` |
 | image `monika idle` | `sprite-chart.rpy:10532` (`image monika idle = mas_moni_idle_disp`) | `aichat_talkmenu.rpy:49` (`renpy.showing`), `50` (`show`) |
 
+## Context awareness
+
+`gather_context()` (`aichat_runtime.rpy:432`, called from `start_request`) reads these on the main thread before every request. All reads are read-only; each field has its own try/except and is simply omitted on failure. MAS paths are relative to the MAS `game/` folder.
+
+| Symbol | Defined at | Used by the submod |
+|---|---|---|
+| `mas_setTODVars` hour ranges (4-11 morning, 12-16 afternoon, 17-20 evening, else night) | `definitions.rpy:6572` (ranges at 6586-6601); the function writes `mas_globals.time_of_day_*`, so it is NOT called | mirrored by `core.time_of_day` (`aichat_core.rpy`) |
+| `mas_isSpring` / `mas_isSummer` / `mas_isFall` / `mas_isWinter` | `zz_seasons.rpy:19`, `39`, `59`, `79` (honour `persistent._mas_pm_live_south_hemisphere`) | `aichat_runtime.rpy:246-249` (`SEASON_CHECKS`), `294-296` (`_read_season`) |
+| `mas_isMonikaBirthday` | `script-holidays.rpy:7235` | `aichat_runtime.rpy:252` (`SPECIAL_DAY_CHECKS`) |
+| `mas_isplayer_bday` | `script-holidays.rpy:5163` | `aichat_runtime.rpy:253` |
+| `mas_isF14` | `script-holidays.rpy:6111` | `aichat_runtime.rpy:254` |
+| `mas_isO31` | `script-holidays.rpy:366` | `aichat_runtime.rpy:255` |
+| `mas_isD25` / `mas_isD25Eve` | `script-holidays.rpy:1788` / `1805` | `aichat_runtime.rpy:256-257` |
+| `mas_isD25Season` (Dec 11 - Jan 5) | `script-holidays.rpy:1822` | `aichat_runtime.rpy:309` |
+| `mas_isNYE` / `mas_isNYD` | `script-holidays.rpy:4239` / `4256` | `aichat_runtime.rpy:258-259` |
+| `mas_isA01` | `script-holidays.rpy:139` | `aichat_runtime.rpy:260` |
+| `mas_anni` store (`init -2 python in mas_anni`) | `script-anniversary.rpy:1` | `aichat_runtime.rpy:311-315` |
+| `mas_anni.isAnni` (yearly) / `anniCount` | `script-anniversary.rpy:66` / `139` | `aichat_runtime.rpy:314-315` |
+| `mas_anni.isAnniWeek` / `isAnniOneMonth` / `isAnniThreeMonth` / `isAnniSixMonth` | `script-anniversary.rpy:124`, `127`, `130`, `133` | `aichat_runtime.rpy:263-266` (`ANNIVERSARY_CHECKS`) |
+| `monika_chr` (`define monika_chr = MASMonika()`) | `sprite-chart.rpy:9921` | `aichat_runtime.rpy:325`, `329`, `333` |
+| `MASMonika.clothes` / `hair` attributes | `sprite-chart.rpy:2407-2408` (init), `3032` / `3111` (changed) | `aichat_runtime.rpy:325`, `329` |
+| `MASMonika.acs` (layer -> list of `MASAccessory` objects) | `sprite-chart.rpy:2415` (dict), `3934` (insert into the layer list) | `aichat_runtime.rpy:333-341` |
+| `mas_selspr.get_sel_clothes` / `get_sel_hair` / `get_sel_acs` | `zz_selector.rpy:1503` / `1515` / `1491` (in `init -10 python in mas_selspr`, line 635) | `aichat_runtime.rpy:326`, `330`, `338` |
+| `MASSelectableSprite.display_name` | `zz_selector.rpy:366` (class at 294) | `aichat_runtime.rpy:290-291`, `339-341` |
+| `MASSelectableAccessory.remover` | `zz_selector.rpy:379` (base default), `484` | `aichat_runtime.rpy:339` |
+| Default clothes display name `"School Uniform"` | `zz_spriteobjects.rpy:2437-2439` (`mas_clothes_def` at 2421) | — (resolved through the selectable) |
+| `mas_current_background` | `zz_backgrounds.rpy:3169` (`= None`), set in `mas_setBackground` (def at 2898, assignment at 2917) | `aichat_runtime.rpy:345`, `351` |
+| `MASFilterableBackground.prompt` (button label = display name) | `zz_backgrounds.rpy:2033` (class at 1927); `"Spaceroom"` at 3174; `"Living room"` at `script-islands-event.rpy:1938` | `aichat_runtime.rpy:348` |
+| `MASFilterableBackground.isFltDay` (True day / False night / None) | `zz_backgrounds.rpy:2459` | `aichat_runtime.rpy:354` |
+| `mas_current_weather` | `zz_weather.rpy:1076` (`= None`), set at 1006-1008 and 1101-1102 | `aichat_runtime.rpy:360` |
+| `MASFilterableWeather.prompt` (display name) | `zz_weather.rpy:582` (class at 528); names `"Clear"` 933, `"Rain"` 943, `"Snow"` 955, `"Thunder/Lightning"` 967, `"Overcast"` 979 | `aichat_runtime.rpy:363` |
+| `songs.getPlayingMusicName` | `zz_music_selector.rpy:115` (in `init -1 python in songs`, line 14); reads `renpy.music.get_playing()` at 128 | `aichat_runtime.rpy:369` |
+| `songs.hasMusicMuted` | `zz_music_selector.rpy:106` | `aichat_runtime.rpy:373` |
+| `mas_getFirstSesh` | `definitions.rpy:5606` | `aichat_runtime.rpy:378`, `382` |
+| `mas_getAbsenceLength` | `definitions.rpy:5584` (= current session start minus `mas_getLastSeshEnd`, 5633) | `aichat_runtime.rpy:392` |
+| `mas_getSessionLength` | `definitions.rpy:5570` | `aichat_runtime.rpy:395` |
+| `persistent.sessions` (`first_session`, `last_session_end`, `current_session_start`) | `definitions.rpy:8130-8136` (default); `last_session_end` written at `splash.rpy:333`, `current_session_start` at `splash.rpy:168` | `aichat_runtime.rpy:390` |
+| `persistent.gender` (`"M"` / `"F"` / `"X"`, default `"M"`) | `definitions.rpy:8124`; set in label `mas_gender` (`script-story-events.rpy:21`, 33-49) and `monika_gender_redo` (`script-story-events.rpy:86`) | `aichat_runtime.rpy:398-402` (only trusted once either label was seen) |
+| `MAS_PRONOUN_GENDER_MAP` | `script-ch30.rpy:297` | `aichat_runtime.rpy:414` |
+| `persistent._mas_player_bday` (`datetime.date` or `None`) | `script-story-events.rpy:657` | `aichat_runtime.rpy:418` |
+| `persistent._mas_mood_current` (mood event label, set when a mood is picked, never cleared) | `script-moods.rpy:8` (default), `108` (set) | `aichat_runtime.rpy:424` |
+| `mas_moods.mood_db` (label -> `Event`; `.prompt` read at `script-moods.rpy:90`) | `script-moods.rpy:44` (in `init -1 python in mas_moods`, line 41) | `aichat_runtime.rpy:427` |
+| `renpy.music.get_playing` | `renpy/audio/music.py:360` (Ren'Py install) | `aichat_runtime.rpy:367` |
+| `renpy.seen_label` | `renpy/exports.py:1928` (Ren'Py install) | `aichat_runtime.rpy:402` |
+
+Not available in MAS 0.12.20 (so left out): a stored "current time of day" that is always fresh (`mas_globals.time_of_day_4state` is only refreshed by `mas_setTODVars`, so the hour is read directly), a MAS marker for "technical/hidden" accessories (the only signal is the absence of a selectable, which is what the submod uses), and Easter/Thanksgiving-style holidays (none have `mas_is*` checks).
+
 ## Ren'Py engine
 
 | Symbol | Defined at | Used by the submod |
 |---|---|---|
 | `label_overrides` (config dict) | `renpy/config.py:332` | `aichat_talkmenu.rpy:9` |
 | `label_overrides` lookups | `renpy/script.py:848`, `renpy/script.py:867` | — |
-| `old_substitutions` | `renpy/config.py:455` | `aichat_runtime.rpy:330` (read); `aichat_core.rpy:668` (own parameter of `escape_renpy_text`) |
+| `old_substitutions` | `renpy/config.py:455` | `aichat_runtime.rpy:558` (read); `aichat_core.rpy:823` (own parameter of `escape_renpy_text`) |
 | `new_substitutions` | `renpy/config.py:452` | — |
 | `def say` | `renpy/exports.py:1110` | `aichat_labels.rpy:14`, `27`, `37` (`renpy.say`) |
 | `what % tag_quoting_dict` | `renpy/exports.py:1139` (inside `if renpy.config.old_substitutions:` at 1137) | — |
 | `[[what]` substitution pattern | `renpy/character.py:867` (gated by `new_substitutions` at 866) | — |
 | `def substitute` | `renpy/substitutions.py:197` (wrapper also at `renpy/exports.py:2993`) | `aichat_settings.rpy:55`, `104`, `145` (`substitute False` text property) |
 | `new_compile_flags` | `renpy/python.py:513` | — |
-| `def save_persistent` | `renpy/exports.py:2889` | `aichat_runtime.rpy:77`, `129`, `141` |
-| `def restart_interaction` | `renpy/exports.py:1738` | `aichat_runtime.rpy:125`, `130`, `134` |
+| `def save_persistent` | `renpy/exports.py:2889` | `aichat_runtime.rpy:79`, `131`, `143` |
+| `def restart_interaction` | `renpy/exports.py:1738` | `aichat_runtime.rpy:127`, `132`, `136` |
 | `def notify` | `renpy/exports.py:2653` | — |
 | `def get_screen` | `renpy/display/screen.py:912` | `aichat_settings.rpy:4` |
 | `class FieldInputValue` | `renpy/common/00inputvalues.rpy:189` | `aichat_settings.rpy:6` |

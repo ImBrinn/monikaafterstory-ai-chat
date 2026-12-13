@@ -122,6 +122,20 @@ Offline, wrong key, rate limit? She says so in character instead of crashing.
 </tr>
 </table>
 
+### 👀 She notices the world around her
+
+Before every reply, Monika reads the game's live state, so she can bring it up naturally:
+
+| | What she knows |
+|---|---|
+| 🕰️ **Time** | The day, date, clock time and time of day |
+| 🎉 **Occasions** | The season, holidays, her birthday, your birthday and your anniversaries |
+| 👗 **Her look** | The outfit, hairstyle and accessories she's wearing right now |
+| 🏠 **The room** | Which room you're in, whether it's day or night, and the weather outside |
+| 🎵 **Music** | The song that's playing, or that it's quiet |
+| 💞 **You two** | When you first met, how long you've been together, how long you were away and how long this visit has lasted |
+| 🙂 **You** | Your pronouns and birthday (once MAS knows them) and the last mood you told her about |
+
 ---
 
 ## 🚀 Quick Start

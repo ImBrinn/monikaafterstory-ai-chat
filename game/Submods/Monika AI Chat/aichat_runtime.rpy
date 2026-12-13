@@ -7,6 +7,7 @@ default persistent._aichat_memory = ""
 
 init 5 python in aichat:
     import __builtin__
+    import datetime
     import os
     import time
 
@@ -45,6 +46,7 @@ init 5 python in aichat:
             self.summary_count = 0
             self.summary_generation = 0
             self.memory_generation = 0
+            self.context_warned = set()
 
     _rt = _Runtime()
     tracker = core.AffectionTracker()
@@ -238,6 +240,231 @@ init 5 python in aichat:
         import httplib
         return hasattr(httplib, "HTTPSConnection")
 
+    # ---- Context awareness (read-only MAS lookups, main thread only) ----
+
+    SEASON_CHECKS = (
+        ("mas_isSpring", "spring"),
+        ("mas_isSummer", "summer"),
+        ("mas_isFall", "fall"),
+        ("mas_isWinter", "winter"),
+    )
+    SPECIAL_DAY_CHECKS = (
+        ("mas_isMonikaBirthday", "Monika's birthday"),
+        ("mas_isplayer_bday", "the player's birthday"),
+        ("mas_isF14", "Valentine's Day"),
+        ("mas_isO31", "Halloween"),
+        ("mas_isD25Eve", "Christmas Eve"),
+        ("mas_isD25", "Christmas Day"),
+        ("mas_isNYE", "New Year's Eve"),
+        ("mas_isNYD", "New Year's Day"),
+        ("mas_isA01", "April Fools' Day"),
+    )
+    ANNIVERSARY_CHECKS = (
+        ("isAnniWeek", "your one week anniversary"),
+        ("isAnniOneMonth", "your one month anniversary"),
+        ("isAnniThreeMonth", "your three month anniversary"),
+        ("isAnniSixMonth", "your six month anniversary"),
+    )
+    GENDER_WORDS = {"M": "male", "F": "female", "X": "neither male nor female"}
+
+    def _context_warn(field, exc):
+        if field in _rt.context_warned:
+            return
+        _rt.context_warned.add(field)
+        try:
+            log.warning(core.redact(
+                "aichat: context field {0} unavailable: {1!r}".format(field, exc),
+                _rt.secrets + (get_key()[0],)
+            ))
+        except Exception:
+            pass
+
+    def _context_read(field, reader):
+        try:
+            return reader()
+        except Exception as exc:
+            _context_warn(field, exc)
+            return None
+
+    def _sprite_name(selectable, sprite):
+        if selectable is not None and selectable.display_name:
+            return core.to_text(selectable.display_name)
+        return core.clean_sprite_name(sprite.name)
+
+    def _read_season():
+        for check, label in SEASON_CHECKS:
+            if getattr(store, check)():
+                return label
+        return None
+
+    def _call_check(field, owner, name):
+        return _context_read(field, lambda: getattr(owner, name)())
+
+    def _read_special_days():
+        days = []
+        for check, label in SPECIAL_DAY_CHECKS:
+            if _call_check("special_days." + check, store, check):
+                days.append(label)
+        if not any(label.startswith("Christmas") for label in days):
+            if _call_check("special_days.mas_isD25Season", store, "mas_isD25Season"):
+                days.append("the Christmas season")
+        for check, label in ANNIVERSARY_CHECKS:
+            if _call_check("special_days." + check, store.mas_anni, check):
+                days.append(label)
+        if _call_check("special_days.isAnni", store.mas_anni, "isAnni"):
+            years = _call_check("special_days.anniCount", store.mas_anni, "anniCount")
+            if years:
+                days.append("your yearly anniversary ({0} year{1} together)".format(
+                    years, "" if years == 1 else "s"
+                ))
+            else:
+                days.append("your yearly anniversary")
+        return days
+
+    def _read_clothes():
+        clothes = store.monika_chr.clothes
+        return _sprite_name(store.mas_selspr.get_sel_clothes(clothes), clothes)
+
+    def _read_hair():
+        hair = store.monika_chr.hair
+        return _sprite_name(store.mas_selspr.get_sel_hair(hair), hair)
+
+    def _read_accessories():
+        moni = store.monika_chr
+        names = []
+        for layer in sorted(moni.acs.keys()):
+            for acs in moni.acs[layer]:
+                # Accessories MAS never made selectable (blank ribbons, outfit parts, props) are technical.
+                selectable = store.mas_selspr.get_sel_acs(acs)
+                if selectable is None or selectable.remover or not selectable.display_name:
+                    continue
+                names.append(core.to_text(selectable.display_name))
+        return names
+
+    def _read_background():
+        background = store.mas_current_background
+        if background is None:
+            return None
+        return core.to_text(background.prompt)
+
+    def _read_room_light():
+        background = store.mas_current_background
+        if background is None:
+            return None
+        is_day = background.isFltDay()
+        if is_day is None:
+            return None
+        return "daytime" if is_day else "nighttime"
+
+    def _read_weather():
+        weather = store.mas_current_weather
+        if weather is None:
+            return None
+        return core.to_text(weather.prompt)
+
+    def _read_music():
+        # get_playing() is the raw channel state; getPlayingMusicName() only knows MAS's music list.
+        if not renpy.music.get_playing():
+            return "no music"
+        name = store.songs.getPlayingMusicName()
+        if not name:
+            return None
+        name = core.to_text(name)
+        if _context_read("music_muted", store.songs.hasMusicMuted):
+            name += " (muted)"
+        return name
+
+    def _read_first_session():
+        first = store.mas_getFirstSesh()
+        return core.format_date(first.year, first.month, first.day)
+
+    def _read_days_together():
+        days = (datetime.date.today() - store.mas_getFirstSesh().date()).days
+        if days < 0:
+            return None
+        if days == 0:
+            return "today is your first day together"
+        return core.format_duration(days * 86400)
+
+    def _read_away():
+        if persistent.sessions.get("last_session_end") is None:
+            return None
+        return core.format_duration(store.mas_getAbsenceLength().total_seconds())
+
+    def _read_session_length():
+        return core.format_duration(store.mas_getSessionLength().total_seconds())
+
+    def _gender_key():
+        key = persistent.gender
+        if key not in GENDER_WORDS:
+            return None
+        # persistent.gender defaults to "M" (definitions.rpy:8124); only trust it once MAS asked.
+        if not (renpy.seen_label("mas_gender") or renpy.seen_label("monika_gender_redo")):
+            return None
+        return key
+
+    def _read_gender():
+        key = _gender_key()
+        return GENDER_WORDS[key] if key else None
+
+    def _read_pronouns():
+        key = _gender_key()
+        if not key:
+            return None
+        pronoun_map = store.MAS_PRONOUN_GENDER_MAP
+        return "/".join(pronoun_map[word].get(key, pronoun_map[word]["X"]) for word in ("he", "him", "his"))
+
+    def _read_birthday():
+        birthday = persistent._mas_player_bday
+        if birthday is None:
+            return None
+        return core.format_month_day(birthday.month, birthday.day)
+
+    def _read_mood():
+        label = persistent._mas_mood_current
+        if not label:
+            return None
+        mood = store.mas_moods.mood_db.get(label)
+        if mood is None:
+            return None
+        return core.clean_mood_prompt(mood.prompt)
+
+    def gather_context():
+        # Never raises: any field that fails is simply left out of the prompt.
+        context = {}
+        try:
+            now = datetime.datetime.now()
+            readers = (
+                ("weekday", lambda: core.WEEKDAYS[now.weekday()]),
+                ("date", lambda: core.format_date(now.year, now.month, now.day)),
+                ("time", lambda: core.format_clock(now.hour, now.minute)),
+                ("time_of_day", lambda: core.time_of_day(now.hour)),
+                ("season", _read_season),
+                ("special_days", _read_special_days),
+                ("clothes", _read_clothes),
+                ("hair", _read_hair),
+                ("accessories", _read_accessories),
+                ("background", _read_background),
+                ("room_light", _read_room_light),
+                ("weather", _read_weather),
+                ("music", _read_music),
+                ("first_session", _read_first_session),
+                ("days_together", _read_days_together),
+                ("away", _read_away),
+                ("session_length", _read_session_length),
+                ("gender", _read_gender),
+                ("pronouns", _read_pronouns),
+                ("birthday", _read_birthday),
+                ("mood", _read_mood),
+            )
+            for field, reader in readers:
+                value = _context_read(field, reader)
+                if value:
+                    context[field] = value
+        except Exception as exc:
+            _context_warn("gather_context", exc)
+        return context
+
     def start_request(user_text):
         if not has_key():
             return core.make_error(core.FAIL_NO_KEY, "no API key")
@@ -252,6 +479,7 @@ init 5 python in aichat:
             aff_level=affection_level(),
             model_id=model_id(),
             memory=persistent._aichat_memory,
+            context=gather_context(),
         )
         request = _request_for(body)
         _rt.secrets = tuple(request["secrets"])

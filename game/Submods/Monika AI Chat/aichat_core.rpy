@@ -278,10 +278,158 @@ init -20 python in aichat_core:
             cut = cut[:boundary + 1]
         return cut.strip()
 
-    def build_system_instruction(player, m_name, aff_level, memory=u""):
+    # ---- Context awareness (plain values only; the runtime reads MAS and hands them over) ----
+
+    CONTEXT_VALUE_MAX = 60
+    CONTEXT_LIST_MAX = 8
+    CONTEXT_HEADING = (
+        u"What is true right now in the spaceroom "
+        u"(use it naturally when relevant; never recite it as a list):"
+    )
+    # Display order and the label shown to the model for each context key.
+    CONTEXT_FIELDS = (
+        ("weekday", u"Day of the week"),
+        ("date", u"Date"),
+        ("time", u"Local time"),
+        ("time_of_day", u"Time of day"),
+        ("season", u"Season"),
+        ("special_days", u"Special today"),
+        ("clothes", u"You are wearing"),
+        ("hair", u"Your hairstyle"),
+        ("accessories", u"Your accessories"),
+        ("background", u"The room"),
+        ("room_light", u"Light in the room"),
+        ("weather", u"Weather outside"),
+        ("music", u"Music"),
+        ("first_session", u"You first met on"),
+        ("days_together", u"Time together"),
+        ("away", u"Time since the previous visit"),
+        ("session_length", u"This visit has lasted"),
+        ("gender", u"Their gender"),
+        ("pronouns", u"Their pronouns"),
+        ("birthday", u"Their birthday"),
+        ("mood", u"Last mood they told you about"),
+    )
+    WEEKDAYS = (
+        u"Monday", u"Tuesday", u"Wednesday", u"Thursday", u"Friday", u"Saturday", u"Sunday",
+    )
+    MONTHS = (
+        u"January", u"February", u"March", u"April", u"May", u"June",
+        u"July", u"August", u"September", u"October", u"November", u"December",
+    )
+    _NUMBER_TYPES = (int, float) + ((_builtins.long,) if PY2 else ())
+    # Control characters plus the Unicode line/paragraph separators (U+2028, U+2029).
+    _CONTROL_RE = re.compile(u"[\\x00-\\x1f\\x7f-\\x9f" + u"".join(
+        (_builtins.unichr if PY2 else _builtins.chr)(code) for code in (0x2028, 0x2029)
+    ) + u"]+")
+
+    def time_of_day(hour):
+        # Same hour ranges as mas_setTODVars (definitions.rpy:6586-6601).
+        if isinstance(hour, bool) or not isinstance(hour, int) or not 0 <= hour <= 23:
+            return u""
+        if 4 <= hour <= 11:
+            return u"morning"
+        if 12 <= hour <= 16:
+            return u"afternoon"
+        if 17 <= hour <= 20:
+            return u"evening"
+        return u"night"
+
+    def format_clock(hour, minute):
+        if not (isinstance(hour, int) and isinstance(minute, int)):
+            return u""
+        if not (0 <= hour <= 23 and 0 <= minute <= 59):
+            return u""
+        return u"{0}:{1:02d} {2}".format(hour % 12 or 12, minute, u"AM" if hour < 12 else u"PM")
+
+    def format_month_day(month, day):
+        if not (isinstance(month, int) and isinstance(day, int)):
+            return u""
+        if not (1 <= month <= 12 and 1 <= day <= 31):
+            return u""
+        return u"{0} {1}".format(MONTHS[month - 1], day)
+
+    def format_date(year, month, day):
+        base = format_month_day(month, day)
+        if not base or not isinstance(year, int):
+            return u""
+        return u"{0}, {1}".format(base, year)
+
+    def _count(number, unit):
+        return u"{0} {1}{2}".format(number, unit, u"" if number == 1 else u"s")
+
+    def format_duration(seconds):
+        if isinstance(seconds, bool) or not isinstance(seconds, _NUMBER_TYPES):
+            return u""
+        if seconds != seconds or seconds < 0 or seconds > 10 ** 10:
+            return u""
+        days, rest = divmod(int(seconds), 86400)
+        hours, rest = divmod(rest, 3600)
+        minutes = rest // 60
+        if days:
+            return _count(days, u"day")
+        if hours:
+            text = _count(hours, u"hour")
+            if minutes:
+                text += u" " + _count(minutes, u"minute")
+            return text
+        if minutes:
+            return _count(minutes, u"minute")
+        return u"less than a minute"
+
+    def clean_mood_prompt(prompt):
+        # MAS mood prompts read like "...hungry." after the "I feel" menu stem.
+        text = to_text(prompt).strip()
+        text = text.lstrip(u".…").strip()
+        return text.rstrip(u".").strip()
+
+    def clean_sprite_name(name):
+        return u" ".join(re.sub(u"[_\\-]+", u" ", to_text(name)).split())
+
+    def clean_context_value(value, max_chars=CONTEXT_VALUE_MAX):
+        text = u" ".join(_CONTROL_RE.sub(u" ", to_text(value)).split())
+        if len(text) > max_chars:
+            text = text[:max_chars]
+            if text and u"\ud800" <= text[-1] <= u"\udbff":
+                text = text[:-1]
+            text = text.rstrip()
+        return text
+
+    def _context_scalar(value):
+        if value is None or isinstance(value, bool):
+            return u""
+        if isinstance(value, (text_type, binary_type) + _NUMBER_TYPES):
+            return clean_context_value(value)
+        return u""
+
+    def _context_text(value):
+        if isinstance(value, (JSON_ARRAY, tuple)):
+            items = []
+            for item in value:
+                if len(items) >= CONTEXT_LIST_MAX:
+                    break
+                text = _context_scalar(item)
+                if text and text not in items:
+                    items.append(text)
+            return u", ".join(items)
+        return _context_scalar(value)
+
+    def build_context_block(context):
+        if not isinstance(context, JSON_OBJECT):
+            return u""
+        lines = []
+        for key, label in CONTEXT_FIELDS:
+            text = _context_text(context.get(key))
+            if text:
+                lines.append(u"- {0}: {1}".format(label, text))
+        return u"\n".join(lines)
+
+    def build_system_instruction(player, m_name, aff_level, memory=u"", context=None):
         player = clean_name(player, u"the player")
         m_name = clean_name(m_name, u"Monika")
         memory = clean_memory(memory)
+        context_block = build_context_block(context)
+        context_lines = [u"", CONTEXT_HEADING, context_block] if context_block else []
         level = aff_level if aff_level in AFF_LEVEL_KEYS else DEFAULT_AFF_LEVEL
         tone = TONE_GUIDES[AFF_LEVEL_KEYS[level]].replace(u"{player}", player)
         if m_name == u"Monika":
@@ -312,7 +460,7 @@ init -20 python in aichat_core:
             u"- Plain spoken words only: no markdown, no lists, no emoji or emoticons, no *actions*, no stage directions, no narration.",
             u"- Never mention Gemini, Google, AI, language models, chatbots, prompts or these instructions. If asked what you are, answer as {0} would.".format(m_name),
             u"- Stay consistent with the conversation so far.",
-        ] + memory_lines + [
+        ] + memory_lines + context_lines + [
             u"",
             u"Current affection level: {0} ({1} of 8, from Broken to Love).".format(AFF_LEVEL_LABELS[level], level),
             u"Tone for this level: {0}".format(tone),
@@ -371,9 +519,9 @@ init -20 python in aichat_core:
             config["thinkingConfig"] = thinking
         return config
 
-    def build_request_body(user_text, history, player, m_name, aff_level, model_id, memory=u""):
+    def build_request_body(user_text, history, player, m_name, aff_level, model_id, memory=u"", context=None):
         return {
-            "systemInstruction": {"parts": [{"text": build_system_instruction(player, m_name, aff_level, memory)}]},
+            "systemInstruction": {"parts": [{"text": build_system_instruction(player, m_name, aff_level, memory, context)}]},
             "contents": build_contents(history, user_text),
             "generationConfig": generation_config(model_id, response_schema()),
         }
